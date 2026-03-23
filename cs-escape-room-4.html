@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GMS://CHALLENGE — CT Escape Room</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0a00;--bg2:#1a1200;--bg3:#241a00;
+  --text:#e8d8b0;--dim:#6a5828;
+  --accent:#f0a800;--accent-d:#a07000;--accent-dk:#3a2800;
+  --blue:#60c0e8;--red:#ff6655;--green:#44d4a0;--purple:#c0a0f8;
+  --border:rgba(240,168,0,0.18);--border2:rgba(240,168,0,0.36);
+}
+body{background:var(--bg);color:var(--text);font-family:'Courier New',monospace;min-height:100vh}
+
+#hdr{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 24px;
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+#site-title{font-size:14px;color:var(--accent);letter-spacing:2px;font-weight:bold}
+#timer{font-size:30px;font-weight:bold;color:var(--accent);letter-spacing:5px;
+  transition:color .3s;font-variant-numeric:tabular-nums}
+#timer.warn{color:#ff9900}
+#timer.danger{color:var(--red);animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+#rc{font-size:12px;color:var(--dim);letter-spacing:1px}
+
+#pgbar{display:flex;gap:5px;padding:9px 24px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.pd{flex:1;height:5px;border-radius:3px;background:var(--bg3);border:1px solid var(--border);transition:background .4s}
+.pd.active{background:var(--accent-d)}.pd.done{background:var(--accent)}
+
+#main{max-width:720px;margin:0 auto;padding:28px 18px}
+
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;animation:fadeUp .4s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.card-hdr{background:var(--bg3);padding:13px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{background:rgba(240,168,0,.12);color:var(--accent);font-size:10px;padding:3px 8px;
+  border-radius:3px;letter-spacing:1px;border:1px solid var(--accent-d)}
+.card-title{font-size:16px;color:var(--blue);font-weight:bold;letter-spacing:1px}
+.ctag{margin-left:auto;font-size:11px;color:var(--dim);background:var(--bg);padding:3px 8px;
+  border-radius:3px;border:1px solid rgba(106,88,40,.4)}
+.card-body{padding:20px}
+.lbl{font-size:10px;color:var(--dim);letter-spacing:2px;margin-bottom:7px}
+.mission{font-size:14px;line-height:1.82;color:var(--text);margin-bottom:14px}
+
+/* Pillar tag colors */
+.ptag-d{color:#f0a800;background:rgba(240,168,0,.12);border:1px solid rgba(240,168,0,.3)}
+.ptag-p{color:#60c0e8;background:rgba(96,192,232,.10);border:1px solid rgba(96,192,232,.28)}
+.ptag-a{color:#44d4a0;background:rgba(68,212,160,.10);border:1px solid rgba(68,212,160,.28)}
+.ptag-al{color:#c0a0f8;background:rgba(192,160,248,.10);border:1px solid rgba(192,160,248,.28)}
+.ptag-all{color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22)}
+
+/* Info / step boxes */
+.step-box{background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:14px 18px;margin:12px 0}
+.step-row{display:flex;gap:14px;align-items:flex-start;padding:8px 0;
+  border-bottom:1px solid rgba(106,88,40,.25);font-size:14px;line-height:1.7}
+.step-row:last-child{border-bottom:none}
+.step-num{background:var(--accent-dk);color:var(--accent);font-weight:bold;font-size:11px;
+  padding:2px 7px;border-radius:3px;white-space:nowrap;margin-top:2px}
+
+/* Data table */
+.data-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+.data-table th{background:var(--bg3);color:var(--dim);padding:7px 12px;text-align:left;
+  border:1px solid rgba(106,88,40,.35);letter-spacing:1px;font-size:11px}
+.data-table td{padding:7px 12px;border:1px solid rgba(106,88,40,.25);color:var(--text)}
+.data-table tr:nth-child(even) td{background:rgba(26,18,0,.5)}
+
+/* Sequence display */
+.seq-row{display:flex;align-items:center;justify-content:center;
+  flex-wrap:wrap;gap:0;margin:20px 0;padding:8px 0}
+.seq-num{min-width:54px;height:54px;background:var(--bg3);border:1px solid var(--border2);
+  border-radius:6px;display:flex;align-items:center;justify-content:center;
+  font-size:20px;color:var(--accent);font-weight:bold;margin:4px}
+.seq-num.blank{background:rgba(240,168,0,.08);border:2px dashed var(--accent-d);
+  color:var(--accent-d);font-size:26px}
+.seq-arrow{font-size:16px;color:var(--dim);margin:0 2px}
+
+/* Steps scramble */
+.step-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.sc{background:var(--bg3);border:1px solid var(--border);border-radius:5px;
+  padding:9px 12px;font-size:13px;line-height:1.55;display:flex;gap:9px;align-items:flex-start}
+.sc-lbl{color:var(--accent);font-weight:bold;font-size:11px;background:var(--accent-dk);
+  padding:2px 6px;border-radius:3px;white-space:nowrap;margin-top:1px}
+
+/* Word cloud */
+.word-cloud{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;justify-content:center}
+.wc{background:rgba(240,168,0,.10);border:1px solid var(--accent-d);border-radius:5px;
+  padding:8px 16px;font-size:14px;color:var(--accent);font-weight:bold;letter-spacing:1px}
+.wc.x{background:rgba(255,102,85,.08);border-color:rgba(255,102,85,.35);
+  color:var(--red);text-decoration:line-through;opacity:.6}
+
+/* Highlight boxes */
+.info-strip{border-radius:5px;padding:11px 14px;margin:12px 0;font-size:13px;line-height:1.7}
+.info-strip.needed{background:rgba(68,212,160,.08);border:1px solid rgba(68,212,160,.3);color:var(--green)}
+.info-strip.ignore{background:rgba(255,102,85,.06);border:1px solid rgba(255,102,85,.25);color:var(--red)}
+.info-strip.result{background:rgba(240,168,0,.08);border:1px solid rgba(240,168,0,.3);color:var(--accent)}
+
+/* Pipeline (Room 10) */
+.pipeline{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.stage{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:11px 15px}
+.stage-hdr{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.stage-num{background:var(--accent-dk);color:var(--accent);font-size:11px;
+  font-weight:bold;padding:2px 8px;border-radius:3px;letter-spacing:1px;white-space:nowrap}
+.stage-type{font-size:11px;letter-spacing:2px}
+.stage-body{font-size:13px;color:var(--text);line-height:1.7}
+.stage-arrow{text-align:center;color:var(--accent-d);font-size:18px;line-height:1}
+
+/* Input */
+.input-row{display:flex;gap:10px;margin-top:18px;align-items:center;flex-wrap:wrap}
+.input-lbl{font-size:11px;color:var(--dim);letter-spacing:1px;white-space:nowrap}
+.ans{flex:1;min-width:80px;background:var(--bg);border:1px solid rgba(240,168,0,.28);
+  border-radius:4px;padding:10px 14px;color:var(--accent);
+  font-family:'Courier New',monospace;font-size:16px;letter-spacing:1px;
+  outline:none;transition:border-color .2s}
+.ans:focus{border-color:var(--accent)}.ans.shake{animation:shk .4s}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.sub{background:transparent;border:1px solid var(--accent);color:var(--accent);
+  font-family:'Courier New',monospace;font-size:12px;padding:10px 18px;
+  border-radius:4px;cursor:pointer;letter-spacing:2px;transition:.2s;white-space:nowrap}
+.sub:hover{background:var(--accent);color:var(--bg)}.sub:disabled{opacity:.4;cursor:default}
+.fb{margin-top:11px;font-size:13px;padding:8px 12px;border-radius:4px;display:none}
+.fb.ok{display:block;color:var(--green);background:rgba(68,212,160,.08);border:1px solid rgba(68,212,160,.3)}
+.fb.err{display:block;color:var(--red);background:rgba(255,102,85,.08);border:1px solid rgba(255,102,85,.3)}
+.hint{margin-top:13px;font-size:13px;color:#ff9900;background:rgba(255,153,0,.07);
+  border:1px solid rgba(255,153,0,.25);border-radius:4px;padding:10px 14px;display:none;line-height:1.75}
+.hint.show{display:block}
+
+/* Intro */
+#intro{text-align:center;padding:40px 20px;animation:fadeUp .5s ease}
+.school-name{font-size:12px;color:var(--dim);letter-spacing:4px;margin-bottom:6px}
+.intro-title{font-size:32px;color:var(--accent);letter-spacing:3px;font-weight:bold;margin-bottom:6px}
+.intro-sub{font-size:14px;color:var(--dim);margin-bottom:24px;line-height:1.9}
+.pillar-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:500px;margin:0 auto 26px}
+.pillar{border-radius:5px;padding:10px 14px;text-align:left}
+.pillar-name{font-size:11px;font-weight:bold;letter-spacing:2px;margin-bottom:4px}
+.pillar-def{font-size:12px;line-height:1.55;opacity:.85}
+.p-d{background:rgba(240,168,0,.10);border:1px solid rgba(240,168,0,.3);color:var(--accent)}
+.p-p{background:rgba(96,192,232,.08);border:1px solid rgba(96,192,232,.28);color:var(--blue)}
+.p-a{background:rgba(68,212,160,.08);border:1px solid rgba(68,212,160,.28);color:var(--green)}
+.p-al{background:rgba(192,160,248,.08);border:1px solid rgba(192,160,248,.28);color:var(--purple)}
+.intro-rules{text-align:left;max-width:460px;margin:0 auto 26px}
+.intro-rules h3{font-size:10px;color:var(--dim);letter-spacing:2px;margin-bottom:10px}
+.rule{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid rgba(106,88,40,.25);
+  font-size:13px;line-height:1.55}
+.rn{color:var(--accent);min-width:22px;font-weight:bold}
+.start-btn{background:var(--accent-dk);border:1px solid var(--accent);color:var(--accent);
+  font-family:'Courier New',monospace;font-size:14px;padding:14px 36px;
+  border-radius:4px;cursor:pointer;letter-spacing:3px;transition:.2s}
+.start-btn:hover{background:var(--accent);color:var(--bg)}
+
+#win{display:none;text-align:center;padding:50px 20px;animation:fadeUp .6s ease}
+#over{display:none;text-align:center;padding:50px 20px}
+.win-title{font-size:34px;color:var(--accent);letter-spacing:4px;font-weight:bold;margin-bottom:10px}
+.over-title{font-size:34px;color:var(--red);letter-spacing:4px;font-weight:bold;margin-bottom:10px}
+.time-badge{display:inline-block;background:rgba(240,168,0,.1);border:1px solid var(--accent-d);
+  border-radius:6px;padding:14px 28px;font-size:22px;color:var(--accent);letter-spacing:3px;margin-bottom:24px}
+.rooms-done{text-align:left;max-width:480px;margin:0 auto 24px}
+.rooms-done h3{font-size:11px;color:var(--dim);letter-spacing:2px;margin-bottom:10px}
+.ritem{display:flex;align-items:center;gap:10px;padding:6px 0;
+  border-bottom:1px solid rgba(106,88,40,.22);font-size:13px}
+.ck{color:var(--green)}
+.rbtn{background:transparent;border:1px solid var(--dim);color:var(--dim);
+  font-family:'Courier New',monospace;font-size:12px;padding:10px 22px;
+  border-radius:4px;cursor:pointer;letter-spacing:2px;transition:.2s;margin-top:8px}
+.rbtn:hover{border-color:var(--text);color:var(--text)}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div id="site-title">GMS://CHALLENGE — GRINDSTAFF MIDDLE SCHOOL</div>
+  <div id="timer">40:00</div>
+  <div id="rc">ROOM — / 10</div>
+</div>
+<div id="pgbar"></div>
+
+<div id="main">
+
+<!-- ── INTRO ── -->
+<div id="intro">
+  <div class="school-name">GRINDSTAFF MIDDLE SCHOOL</div>
+  <div class="intro-title">CT://CHALLENGE</div>
+  <p class="intro-sub">The four pillars of Computational Thinking have locked down the system.<br>Your team must use every pillar to break through — room by room — before time runs out.</p>
+
+  <div class="pillar-grid">
+    <div class="pillar p-d">
+      <div class="pillar-name">DECOMPOSITION</div>
+      <div class="pillar-def">Breaking a complex problem into smaller, manageable parts</div>
+    </div>
+    <div class="pillar p-p">
+      <div class="pillar-name">PATTERN RECOGNITION</div>
+      <div class="pillar-def">Identifying trends or similarities within data</div>
+    </div>
+    <div class="pillar p-a">
+      <div class="pillar-name">ABSTRACTION</div>
+      <div class="pillar-def">Focusing on important info only, ignoring irrelevant details</div>
+    </div>
+    <div class="pillar p-al">
+      <div class="pillar-name">ALGORITHMIC THINKING</div>
+      <div class="pillar-def">Developing a step-by-step solution to a problem</div>
+    </div>
+  </div>
+
+  <div class="intro-rules">
+    <h3>// MISSION RULES</h3>
+    <div class="rule"><span class="rn">01</span><span>You have <strong style="color:var(--accent)">40 minutes</strong>. The timer starts the moment you press BEGIN.</span></div>
+    <div class="rule"><span class="rn">02</span><span>Rooms unlock in order — solve each one to advance.</span></div>
+    <div class="rule"><span class="rn">03</span><span>After <strong style="color:#ff9900">2 wrong answers</strong>, a hint unlocks automatically.</span></div>
+    <div class="rule"><span class="rn">04</span><span>Each room tells you which CT pillar to use — check the tag in the top right corner.</span></div>
+    <div class="rule"><span class="rn">05</span><span>Talk through your reasoning as a team before submitting any answer.</span></div>
+  </div>
+  <button class="start-btn" onclick="startGame()">[ BEGIN CHALLENGE ]</button>
+</div>
+
+<div id="puz" style="display:none"></div>
+
+<!-- ── WIN ── -->
+<div id="win">
+  <div class="win-title">CHALLENGE COMPLETE</div>
+  <p style="font-size:14px;color:var(--dim);margin-bottom:22px">Outstanding work, Grindstaff! All four CT pillars unlocked.</p>
+  <div class="time-badge" id="trem">Time remaining: --:--</div>
+  <div class="rooms-done">
+    <h3>// ALL 10 ROOMS CLEARED</h3>
+    <div class="ritem"><span class="ck">✓</span> Room 1 — The Bus Problem</div>
+    <div class="ritem"><span class="ck">✓</span> Room 2 — The Doubling Lock</div>
+    <div class="ritem"><span class="ck">✓</span> Room 3 — The Recipe Filter</div>
+    <div class="ritem"><span class="ck">✓</span> Room 4 — The Morning Algorithm</div>
+    <div class="ritem"><span class="ck">✓</span> Room 5 — The Supply Run</div>
+    <div class="ritem"><span class="ck">✓</span> Room 6 — The Alphabet Sequence</div>
+    <div class="ritem"><span class="ck">✓</span> Room 7 — The Practice Problem</div>
+    <div class="ritem"><span class="ck">✓</span> Room 8 — The Score Tracker</div>
+    <div class="ritem"><span class="ck">✓</span> Room 9 — The Data Filter</div>
+    <div class="ritem"><span class="ck">✓</span> Room 10 — The GMS Fundraiser</div>
+  </div>
+  <button class="rbtn" onclick="restart()">[ PLAY AGAIN ]</button>
+</div>
+
+<!-- ── OVER ── -->
+<div id="over">
+  <div class="over-title">TIME EXPIRED</div>
+  <p style="font-size:14px;color:var(--dim);margin-bottom:24px">The system locked you out. Regroup and try again, Grindstaff!</p>
+  <button class="rbtn" onclick="restart()">[ TRY AGAIN ]</button>
+</div>
+
+</div>
+
+<script>
+const PUZZLES = [
+
+/* ── ROOM 1 ── DECOMPOSITION ── */
+{
+  room:1, title:"The Bus Problem", pillar:"DECOMPOSITION", ptag:"ptag-d",
+  mission:"The 6th grade class at Grindstaff MS is going on a field trip. To solve this problem you must DECOMPOSE it — break it into smaller steps and solve each step separately.",
+  body:`<div class="lbl">// READ THE PROBLEM — BREAK IT INTO STEPS</div>
+<div class="step-box">
+  <p style="font-size:14px;line-height:1.8;color:var(--text);margin-bottom:12px">
+    There are <strong style="color:var(--accent)">24 students</strong> going on a field trip.<br>
+    Each bus holds exactly <strong style="color:var(--accent)">8 students</strong>.<br>
+    Each bus needs <strong style="color:var(--accent)">1 driver</strong> and <strong style="color:var(--accent)">1 chaperone</strong>.
+  </p>
+  <div class="info-strip result">Question: How many total adults are needed?</div>
+</div>
+<div class="lbl" style="margin-top:14px">// DECOMPOSE IT — SOLVE STEP BY STEP</div>
+<div class="step-box">
+  <div class="step-row"><span class="step-num">STEP 1</span><span>How many buses are needed? (Divide total students by bus capacity.)</span></div>
+  <div class="step-row"><span class="step-num">STEP 2</span><span>How many adults does each bus require?</span></div>
+  <div class="step-row"><span class="step-num">STEP 3</span><span>Multiply your answers from Steps 1 and 2.</span></div>
+</div>`,
+  hint:"Step 1: 24 ÷ 8 = 3 buses. Step 2: each bus needs 1 driver + 1 chaperone = 2 adults per bus. Step 3: 3 buses × 2 adults = ?",
+  ans:"6", lbl:"ENTER TOTAL ADULTS NEEDED"
+},
+
+/* ── ROOM 2 ── PATTERN RECOGNITION ── */
+{
+  room:2, title:"The Doubling Lock", pillar:"PATTERN RECOGNITION", ptag:"ptag-p",
+  mission:"The vault uses a numeric sequence as its combination. Identify the pattern connecting each number to the next, then predict the missing value to unlock it.",
+  body:`<div class="lbl">// IDENTIFY THE PATTERN — FIND THE NEXT TERM</div>
+<div class="seq-row">
+  <div class="seq-num">3</div><div class="seq-arrow">→</div>
+  <div class="seq-num">6</div><div class="seq-arrow">→</div>
+  <div class="seq-num">12</div><div class="seq-arrow">→</div>
+  <div class="seq-num">24</div><div class="seq-arrow">→</div>
+  <div class="seq-num blank">?</div>
+</div>
+<p class="mission" style="margin-bottom:0">What is the <strong style="color:var(--blue)">next number</strong> in this sequence?<br><span style="font-size:12px;color:var(--dim)">Tip: look at what operation turns each number into the next one.</span></p>`,
+  hint:"From 3 to 6 — you doubled it. From 6 to 12 — you doubled it. From 12 to 24 — you doubled it. Apply that same pattern to 24.",
+  ans:"48", lbl:"ENTER THE NEXT NUMBER"
+},
+
+/* ── ROOM 3 ── ABSTRACTION ── */
+{
+  room:3, title:"The Recipe Filter", pillar:"ABSTRACTION", ptag:"ptag-a",
+  mission:"A recipe contains a lot of information — but you only need ONE piece of it to answer the question. Use abstraction to filter out everything irrelevant and focus on only what matters.",
+  body:`<div class="lbl">// FILTER THE NOISE — KEEP ONLY WHAT MATTERS</div>
+<div class="step-box">
+  <p style="font-size:13px;line-height:1.8;color:var(--text)">
+    Chef Rivera's cookie recipe calls for 2 cups of flour, 1 cup of sugar, half a stick of butter,
+    2 eggs, 1 teaspoon of vanilla, a pinch of salt, and 1 cup of chocolate chips.
+    Mix in a large bowl. Place spoonfuls on a greased baking sheet.
+    Bake at <strong style="color:var(--green)">350°F</strong> for <strong style="color:var(--accent)">12 minutes</strong>.
+    The recipe makes 24 cookies and serves 6 people.
+    Chef Rivera has been baking for 20 years.
+  </p>
+</div>
+<div class="info-strip result" style="margin-top:10px">
+  Question: How many minutes should the timer be set for?
+</div>
+<p class="mission" style="margin-bottom:0;margin-top:10px">Strip away everything that does not answer this specific question. What is the baking time?</p>`,
+  hint:"The question asks only about time on the timer. Flour, sugar, butter, eggs, oven temperature, number of cookies, servings, and Chef Rivera's experience are all irrelevant. Find the one number that is measured in minutes.",
+  ans:"12", lbl:"ENTER THE BAKING TIME IN MINUTES"
+},
+
+/* ── ROOM 4 ── ALGORITHMIC THINKING ── */
+{
+  room:4, title:"The Morning Algorithm", pillar:"ALGORITHMIC THINKING", ptag:"ptag-al",
+  mission:"An algorithm is a precise sequence of steps. These five steps for brushing your teeth have been scrambled. Put them back in the only correct logical order — some steps are impossible without a previous one.",
+  body:`<div class="lbl">// SCRAMBLED STEPS — RESTORE THE CORRECT ORDER</div>
+<div class="step-cards">
+  <div class="sc"><span class="sc-lbl">A</span><span>Rinse your mouth with water</span></div>
+  <div class="sc"><span class="sc-lbl">B</span><span>Apply toothpaste to the brush</span></div>
+  <div class="sc"><span class="sc-lbl">C</span><span>Pick up your toothbrush</span></div>
+  <div class="sc"><span class="sc-lbl">D</span><span>Brush your teeth for 2 minutes</span></div>
+  <div class="sc"><span class="sc-lbl">E</span><span>Spit out toothpaste and rinse the brush</span></div>
+</div>
+<p class="mission" style="margin-bottom:0">Type the five letters in the correct order, no spaces or commas.<br><span style="font-size:12px;color:var(--dim)">Example format: ABCDE</span></p>`,
+  hint:"Ask: what must exist before each step is even possible? You cannot apply toothpaste before you have a brush. You cannot brush before toothpaste is applied. You cannot rinse before brushing. What is the absolute first step?",
+  ans:"cbdae", lbl:"ENTER THE CORRECT ORDER"
+},
+
+/* ── ROOM 5 ── DECOMPOSITION ── */
+{
+  room:5, title:"The Supply Run", pillar:"DECOMPOSITION", ptag:"ptag-d",
+  mission:"The school store needs a total cost calculated. There are three separate items to price out. Decompose the problem: calculate each item's cost separately, then combine them for the total.",
+  body:`<div class="lbl">// DECOMPOSE — CALCULATE EACH ITEM SEPARATELY</div>
+<table class="data-table">
+  <tr><th>ITEM</th><th>QUANTITY</th><th>PRICE EACH</th><th>SUBTOTAL</th></tr>
+  <tr><td>Folders</td><td>3</td><td>$2</td><td>?</td></tr>
+  <tr><td>Pens</td><td>4</td><td>$1</td><td>?</td></tr>
+  <tr><td>Backpack</td><td>1</td><td>$15</td><td>?</td></tr>
+</table>
+<div class="info-strip result">Question: What is the TOTAL cost of all three items?</div>
+<p class="mission" style="margin-bottom:0;margin-top:10px">Calculate each row's subtotal first. Then add all three subtotals together.</p>`,
+  hint:"Folders: 3 × $2 = $6. Pens: 4 × $1 = $4. Backpack: 1 × $15 = $15. Now add all three subtotals: $6 + $4 + $15 = ?",
+  ans:"25", lbl:"ENTER THE TOTAL COST IN DOLLARS"
+},
+
+/* ── ROOM 6 ── PATTERN RECOGNITION ── */
+{
+  room:6, title:"The Alphabet Sequence", pillar:"PATTERN RECOGNITION", ptag:"ptag-p",
+  mission:"This lock uses letters instead of numbers. Look carefully — there is a pattern connecting each letter to the next. Find it and predict the missing letter.",
+  body:`<div class="lbl">// FIND THE LETTER PATTERN</div>
+<div class="seq-row">
+  <div class="seq-num" style="font-size:24px">Z</div><div class="seq-arrow">→</div>
+  <div class="seq-num" style="font-size:24px">Y</div><div class="seq-arrow">→</div>
+  <div class="seq-num" style="font-size:24px">X</div><div class="seq-arrow">→</div>
+  <div class="seq-num" style="font-size:24px">W</div><div class="seq-arrow">→</div>
+  <div class="seq-num blank" style="font-size:28px">?</div>
+</div>
+<p class="mission" style="margin-bottom:0">What letter comes next?<br>
+<span style="font-size:12px;color:var(--dim)">The alphabet forward: ... T, U, V, W, X, Y, Z</span></p>`,
+  hint:"The sequence moves through the alphabet — but in which direction? Z comes after Y, Y comes after X. So is this sequence going forward or backward through the alphabet? What comes before W?",
+  ans:"v", lbl:"ENTER THE NEXT LETTER"
+},
+
+/* ── ROOM 7 ── ABSTRACTION ── */
+{
+  room:7, title:"The Practice Problem", pillar:"ABSTRACTION", ptag:"ptag-a",
+  mission:"A large paragraph describes the Grindstaff robotics team. You only need TWO facts from it to answer the question. Use abstraction — ignore everything else — and compute the answer.",
+  body:`<div class="lbl">// FILTER THE INFORMATION — USE ONLY WHAT IS NEEDED</div>
+<div class="step-box">
+  <p style="font-size:13px;line-height:1.85;color:var(--text)">
+    The Grindstaff Middle School Robotics Team has 15 members and is coached by Mr. Torres,
+    who has been teaching robotics for 8 years and won a national coaching award in 2022.
+    The team practices every <strong style="color:var(--accent)">Tuesday and Thursday</strong> after school
+    from 3:30 to 5:00 PM. Each session is exactly
+    <strong style="color:var(--accent)">90 minutes</strong> long.
+    They have won 3 regional trophies and are preparing for the state competition in April.
+    The team room is on the second floor, room 214.
+  </p>
+</div>
+<div class="info-strip needed">✓ NEEDED: Sessions per week and minutes per session</div>
+<div class="info-strip ignore">✗ IGNORE: Team size, coach name/awards, room number, trophies, competition date</div>
+<div class="info-strip result">Question: How many total minutes does the team practice per week?</div>`,
+  hint:"You only need two numbers from the whole paragraph: how many sessions per week (count the days mentioned), and how long each session is in minutes. Multiply those two numbers together.",
+  ans:"180", lbl:"ENTER TOTAL WEEKLY MINUTES"
+},
+
+/* ── ROOM 8 ── ALGORITHMIC THINKING ── */
+{
+  room:8, title:"The Score Tracker", pillar:"ALGORITHMIC THINKING", ptag:"ptag-al",
+  mission:"A game algorithm tracks a player's score. Trace every step of this algorithm exactly — one iteration at a time — and enter the final score it outputs.",
+  body:`<div class="lbl">// TRACE THIS ALGORITHM STEP BY STEP</div>
+<div class="step-box">
+  <div class="step-row"><span class="step-num">LINE 1</span><span>SET score = 100</span></div>
+  <div class="step-row"><span class="step-num">LINE 2</span><span>SET penalty = 15</span></div>
+  <div class="step-row"><span class="step-num">LINE 3</span><span>REPEAT 3 TIMES:</span></div>
+  <div class="step-row" style="padding-left:24px"><span class="step-num">LINE 4</span><span>SET score = score − penalty</span></div>
+  <div class="step-row"><span class="step-num">LINE 5</span><span>OUTPUT score</span></div>
+</div>
+<table class="data-table" style="margin-top:12px">
+  <tr><th>AFTER ITERATION</th><th>score − penalty</th><th>score</th></tr>
+  <tr><td>1</td><td>100 − 15</td><td>?</td></tr>
+  <tr><td>2</td><td>? − 15</td><td>?</td></tr>
+  <tr><td>3</td><td>? − 15</td><td><strong style="color:var(--accent)">?</strong></td></tr>
+</table>
+<p class="mission" style="margin-bottom:0;margin-top:10px">Fill in the trace table on scratch paper. What does this algorithm <strong style="color:var(--blue)">OUTPUT</strong>?</p>`,
+  hint:"After iteration 1: score = 100 − 15 = 85. After iteration 2: score = 85 − 15 = 70. After iteration 3: score = 70 − 15 = ?",
+  ans:"55", lbl:"ENTER THE FINAL SCORE"
+},
+
+/* ── ROOM 9 ── DECOMPOSITION + PATTERN ── */
+{
+  room:9, title:"The Data Filter", pillar:"DECOMPOSITION + PATTERN", ptag:"ptag-all",
+  mission:"A data list needs to be processed in two steps — first filter it using a rule, then find the sum of what remains. Decompose the task into those two steps and complete each one.",
+  body:`<div class="lbl">// DATA INPUT</div>
+<div style="text-align:center;padding:14px 0;font-size:18px;letter-spacing:6px;color:var(--accent)">
+  [ 2, 4, 6, 8, 10, 12 ]
+</div>
+<div class="lbl">// TWO STEPS — COMPLETE THEM IN ORDER</div>
+<div class="step-box">
+  <div class="step-row"><span class="step-num">STEP 1</span><span><strong style="color:var(--accent)">DECOMPOSE + FILTER:</strong> Remove all numbers that are <strong>6 or less</strong>. Keep only the numbers greater than 6.</span></div>
+  <div class="step-row"><span class="step-num">STEP 2</span><span><strong style="color:var(--blue)">PATTERN + SUM:</strong> Add up every number that survived the filter.</span></div>
+</div>
+<div class="info-strip result">Question: What is the sum of the remaining numbers?</div>`,
+  hint:"Step 1: Go through the list and keep only numbers greater than 6. Which ones survive? (2 is not greater than 6 — remove it. 4 — remove. 6 — remove. 8 — keep. Continue for 10 and 12.) Step 2: Add your survivors.",
+  ans:"30", lbl:"ENTER THE SUM"
+},
+
+/* ── ROOM 10 ── ALL FOUR PILLARS ── */
+{
+  room:10, title:"The GMS Fundraiser", pillar:"ALL FOUR CT PILLARS", ptag:"ptag-all",
+  mission:"The final challenge uses ALL four CT pillars — one per stage. The Grindstaff Coding Club is planning a fundraiser. Execute every stage in order — each stage uses the output of the one before it.",
+  body:`<div class="lbl">// INPUT DATA</div>
+<div class="step-box" style="margin-bottom:10px">
+  <div class="step-row"><span class="step-num">FACT</span><span><strong style="color:var(--accent)">4 teams</strong>, each with <strong style="color:var(--accent)">5 members</strong></span></div>
+  <div class="step-row"><span class="step-num">FACT</span><span>Each member makes <strong style="color:var(--accent)">3 items</strong> to sell</span></div>
+  <div class="step-row"><span class="step-num">FACT</span><span>Items sell for <strong style="color:var(--accent)">$2 each</strong></span></div>
+  <div class="step-row"><span class="step-num">FACT</span><span>The club keeps <strong style="color:var(--accent)">$1 profit</strong> per item sold (half goes to costs)</span></div>
+</div>
+<div class="pipeline">
+  <div class="stage">
+    <div class="stage-hdr">
+      <span class="stage-num">STAGE 1</span>
+      <span class="stage-type ptag-d">DECOMPOSITION</span>
+    </div>
+    <div class="stage-body">Calculate the <strong>total number of items</strong> made by the whole club.<br>
+    <span style="color:var(--dim);font-size:12px">Teams × members per team × items per member</span></div>
+  </div>
+  <div class="stage-arrow">↓</div>
+  <div class="stage">
+    <div class="stage-hdr">
+      <span class="stage-num">STAGE 2</span>
+      <span class="stage-type ptag-a">ABSTRACTION</span>
+    </div>
+    <div class="stage-body">Identify the <strong>profit per item</strong>. Ignore the selling price — focus only on what the club actually keeps per sale.</div>
+  </div>
+  <div class="stage-arrow">↓</div>
+  <div class="stage">
+    <div class="stage-hdr">
+      <span class="stage-num">STAGE 3</span>
+      <span class="stage-type ptag-p">PATTERN RECOGNITION</span>
+    </div>
+    <div class="stage-body">Each item sold = $1 profit. Recognize this as a consistent pattern: <strong>total profit = total items × profit per item</strong>.</div>
+  </div>
+  <div class="stage-arrow">↓</div>
+  <div class="stage">
+    <div class="stage-hdr">
+      <span class="stage-num">STAGE 4</span>
+      <span class="stage-type ptag-al">ALGORITHMIC THINKING</span>
+    </div>
+    <div class="stage-body">Apply the formula from Stage 3 using your Stage 1 total. Compute the final fundraiser profit.</div>
+  </div>
+</div>
+<div class="info-strip result" style="margin-top:8px">Question: What is the total profit in dollars?</div>`,
+  hint:"Stage 1: 4 teams × 5 members = 20 members. 20 members × 3 items = 60 total items. Stage 2: profit per item = $1 (ignore the $2 selling price). Stage 3 & 4: 60 items × $1 = ?",
+  ans:"60", lbl:"ENTER THE TOTAL PROFIT IN DOLLARS"
+}
+
+];
+
+/* ── Engine ── */
+let sLeft=40*60, interval=null, cur=0, wrong=0, active=false;
+
+(function(){
+  const bar=document.getElementById('pgbar');
+  for(let i=1;i<=10;i++){
+    const d=document.createElement('div');
+    d.className='pd'; d.id='pd'+i; bar.appendChild(d);
+  }
+})();
+
+function fmt(s){return`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
+
+function startGame(){
+  document.getElementById('intro').style.display='none';
+  document.getElementById('puz').style.display='block';
+  active=true; renderPuzzle(0);
+  interval=setInterval(tick,1000);
+}
+
+function tick(){
+  if(!active)return;
+  sLeft--;
+  const t=document.getElementById('timer');
+  t.textContent=fmt(sLeft);
+  if(sLeft<=300&&sLeft>120) t.className='warn';
+  else if(sLeft<=120) t.className='danger';
+  if(sLeft<=0){clearInterval(interval);gameOver();}
+}
+
+function prog(i){
+  for(let x=1;x<=10;x++){
+    const d=document.getElementById('pd'+x);
+    d.className=x<i+1?'pd done':x===i+1?'pd active':'pd';
+  }
+  document.getElementById('rc').textContent=`ROOM ${Math.min(i+1,10)} / 10`;
+}
+
+function renderPuzzle(i){
+  wrong=0;
+  const p=PUZZLES[i];
+  document.getElementById('puz').innerHTML=`
+    <div class="card">
+      <div class="card-hdr">
+        <span class="badge">ROOM ${p.room}</span>
+        <span class="card-title">${p.title}</span>
+        <span class="ctag ${p.ptag}">${p.pillar}</span>
+      </div>
+      <div class="card-body">
+        <div class="lbl">// MISSION BRIEFING</div>
+        <p class="mission">${p.mission}</p>
+        ${p.body}
+        <div class="input-row">
+          <span class="input-lbl">${p.lbl} &gt;</span>
+          <input class="ans" id="ai" type="text" placeholder="..." autocomplete="off"
+            onkeydown="if(event.key==='Enter')check()">
+          <button class="sub" id="sb" onclick="check()">SUBMIT</button>
+        </div>
+        <div class="fb" id="fb"></div>
+        <div class="hint" id="ht">${p.hint}</div>
+      </div>
+    </div>`;
+  document.getElementById('ai').focus();
+  prog(i);
+}
+
+function norm(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
+
+function check(){
+  if(!active)return;
+  const input=document.getElementById('ai');
+  const fb=document.getElementById('fb');
+  const ht=document.getElementById('ht');
+  const p=PUZZLES[cur];
+  const correct=(norm(input.value)===norm(p.ans));
+
+  if(correct){
+    fb.className='fb ok'; fb.textContent='✓  CORRECT — unlocking next room...';
+    input.disabled=true; document.getElementById('sb').disabled=true;
+    document.getElementById('pd'+(cur+1)).className='pd done';
+    setTimeout(()=>{cur++; cur>=PUZZLES.length?winGame():renderPuzzle(cur);},1400);
+  } else {
+    wrong++;
+    input.className='ans shake';
+    fb.className='fb err'; fb.textContent='✗  INCORRECT — try again.';
+    setTimeout(()=>{input.className='ans';input.value='';input.focus();},420);
+    if(wrong>=2) ht.className='hint show';
+  }
+}
+
+function winGame(){
+  active=false; clearInterval(interval);
+  for(let x=1;x<=10;x++) document.getElementById('pd'+x).className='pd done';
+  document.getElementById('puz').style.display='none';
+  document.getElementById('win').style.display='block';
+  document.getElementById('trem').textContent=`Time remaining: ${fmt(sLeft)}`;
+  document.getElementById('rc').textContent='COMPLETE';
+}
+
+function gameOver(){
+  active=false;
+  document.getElementById('puz').style.display='none';
+  document.getElementById('over').style.display='block';
+}
+
+function restart(){
+  sLeft=40*60; cur=0; wrong=0; active=false; clearInterval(interval);
+  document.getElementById('timer').textContent='40:00';
+  document.getElementById('timer').className='';
+  document.getElementById('win').style.display='none';
+  document.getElementById('over').style.display='none';
+  document.getElementById('intro').style.display='block';
+  document.getElementById('puz').style.display='none';
+  for(let x=1;x<=10;x++) document.getElementById('pd'+x).className='pd';
+  document.getElementById('rc').textContent='ROOM — / 10';
+}
+</script>
+</body>
+</html>
